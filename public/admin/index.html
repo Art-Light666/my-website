@@ -518,6 +518,38 @@
     try { document.execCommand("copy"); } catch (e) { /* ignore */ }
     document.body.removeChild(ta);
   }
+  // 把「每行一段」的写法规范成 Markdown 真正的段落（行间补空行），
+  // 这样渲染出来每段都是独立 <p>，首行缩进才会生效。
+  function normalizeParagraphs(text) {
+    var lines = text.split("\n");
+    var out = [];
+    var inFence = false;
+
+    function isPlain(line) {
+      var t = line.trim();
+      if (!t) return false;
+      if (/^(```|~~~)/.test(t)) return false;
+      if (/^#{1,6}\s/.test(t)) return false;
+      if (/^>/.test(t)) return false;
+      if (/^([-*+]|\d+[.)])\s/.test(t)) return false;
+      if (/^\|/.test(t)) return false;
+      if (/^\s{4,}/.test(line)) return false;
+      if (/^!\[/.test(t)) return false;
+      if (/^<[a-zA-Z]/.test(t)) return false;
+      return true;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      out.push(line);
+      if (!inFence && isPlain(line)) {
+        var next = i + 1 < lines.length ? lines[i + 1] : null;
+        if (next !== null && isPlain(next)) out.push("");
+      }
+    }
+    return out.join("\n");
+  }
   function insertAtCursor(text) {
     var ta = $("body");
     var start = ta.selectionStart;
@@ -571,11 +603,12 @@
     var draft = $("fDraft").value === "true";
     var slug = $("fSlug").value.trim() || ("post-" + date.replace(/-/g, ""));
     var description = $("fDesc").value.trim();
-var bodyText = $("body").value
-      .split("\n")
-      .map(function (line) { return line.replace(/[ \t]+$/, ""); })
-      .join("\n")
-      .replace(/\s+$/, "");
+    var bodyText = normalizeParagraphs(
+      $("body").value
+        .split("\n")
+        .map(function (line) { return line.replace(/[ \t]+$/, ""); })
+        .join("\n")
+    ).replace(/\s+$/, "");
 
     if (!cfg.repo || !cfg.token) { setStatus("status", "先去右上角「设置」填仓库和 Token", "err"); return; }
     if (!title) { $("fTitle").focus(); setStatus("status", "标题不能为空", "err"); return; }
