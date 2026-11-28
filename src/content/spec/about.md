@@ -6,12 +6,6 @@
 
 平时喜欢玩《鸣潮》，六链爱弥斯享受者。
 
-## 这个站
-
-一个纯静态博客，用 [Fuwari](https://github.com/saicaca/fuwari) 搭的，托管在 Cloudflare Pages 上，没有数据库也没有后端。
-
-写文章就是在 `src/content/posts/` 里加一个 Markdown 文件，提交之后自动构建上线。
-
 ## 联系
 
 - GitHub：[Art-Light666](https://github.com/Art-Light666)
