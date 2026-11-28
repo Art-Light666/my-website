@@ -542,6 +542,9 @@
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i];
       if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+      if (!inFence && /^#{1,6}\s/.test(line.trim()) && out.length && out[out.length - 1].trim() !== "") {
+        out.push("");
+      }
       out.push(line);
       if (!inFence && isPlain(line)) {
         var next = i + 1 < lines.length ? lines[i + 1] : null;
@@ -826,7 +829,7 @@
         localImages[publicPath] = blobUrl;
 
         var alt = file.name.replace(/\.[^.]+$/, "");
-        var snippet = "![" + alt + "](" + publicPath + ")";
+        var snippet = "\n\n![" + alt + "](" + publicPath + ")\n\n";
         insertAtCursor(snippet);
         renderPreview();
 
