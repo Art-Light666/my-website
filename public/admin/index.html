@@ -59,6 +59,28 @@
   .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   @media (max-width: 900px) { .editor-grid { grid-template-columns: 1fr; } }
   #body { min-height: 380px; font-family: var(--mono); font-size: 13.5px; line-height: 1.75; }
+  /* 表情面板 */
+  .emoji-panel {
+    display: none;
+    grid-template-columns: repeat(auto-fill, 38px);
+    gap: 2px;
+    max-height: 190px;
+    overflow-y: auto;
+    padding: 10px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+  }
+  .emoji-panel.is-open { display: grid; }
+  .emoji-btn {
+    width: 38px; height: 38px; padding: 0;
+    border: 0; border-radius: 8px; background: transparent;
+    font-size: 20px; line-height: 1; cursor: pointer;
+    font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+  }
+  .emoji-btn:hover { background: var(--accent-soft); }
+
   .preview {
     border: 1px solid var(--border); border-radius: 9px; padding: 16px;
     min-height: 380px; max-height: 640px; overflow: auto; background: var(--bg);
@@ -188,6 +210,7 @@
         <button class="btn" data-ins="```\n| \n```|code">代码块</button>
         <button class="btn" data-ins="> | |引用">引用</button>
         <button class="btn" data-ins="- | |条目">列表</button>
+        <button class="btn" id="btnEmoji" type="button">表情</button>
         <span class="spacer" style="flex:1"></span>
         <span class="hint" style="margin:0">回车 = 换行，空一行 = 新段落</span>
         <label class="btn" style="margin:0;cursor:pointer">
@@ -195,6 +218,7 @@
           <input type="file" id="fileImage" accept="image/*" style="display:none">
         </label>
       </div>
+      <div class="emoji-panel" id="emojiPanel"></div>
       <div class="editor-grid">
         <textarea id="body" placeholder="# 小标题&#10;&#10;正文……"></textarea>
         <div class="preview" id="preview"></div>
@@ -426,6 +450,37 @@
     previewTimer = setTimeout(renderPreview, 150);
   }
 
+  /* ---------------- 表情面板 ---------------- */
+  var EMOJIS = ["😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗","😚","😙","😋","😛","😜","🤪","😝","🤑","🤗","🤭","🤫","🤔","🤐","🤨","😐","😑","😶","😏","😒","🙄","😬","🤥","😌","😔","😪","🤤","😴","😷","🤒","🤕","🤢","🤮","🤧","🥵","🥶","🥴","😵","🤯","🤠","🥳","😎","🤓","🧐","😕","😟","🙁","☹️","😮","😯","😲","😳","🥺","😦","😧","😨","😰","😥","😢","😭","😱","😖","😣","😞","😓","😩","😫","🥱","😤","😡","😠","🤬","😈","👿","💀","💩","🤡","👻","👽","👍","👌","✌️","🙏","💪","🎉","❤️","🔥","⭐","✅","❌"];
+
+  function buildEmojiPanel() {
+    var box = $("emojiPanel");
+    if (!box || box.dataset.built === "1") return;
+    EMOJIS.forEach(function (ch) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "emoji-btn";
+      b.textContent = ch;
+      b.title = ch;
+      b.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        insertEmoji(ch);
+      });
+      box.appendChild(b);
+    });
+    box.dataset.built = "1";
+  }
+
+  function insertEmoji(ch) {
+    var ta = $("body");
+    var start = ta.selectionStart;
+    var end = ta.selectionEnd;
+    ta.value = ta.value.slice(0, start) + ch + ta.value.slice(end);
+    ta.focus();
+    var pos = start + ch.length;
+    ta.setSelectionRange(pos, pos);
+    onBodyInput();
+  }
   function insertSnippet(tpl) {
     var ta = $("body");
     var parts = tpl.split("|");
@@ -745,6 +800,11 @@ var bodyText = $("body").value
     setStatus("status", "");
   };
 
+$("btnEmoji").addEventListener("click", function () {
+    buildEmojiPanel();
+    $("emojiPanel").classList.toggle("is-open");
+  });
+
   $("body").addEventListener("input", onBodyInput);
   $("fTitle").addEventListener("input", function () {
     if (!$("fSlug").value) {
@@ -765,6 +825,7 @@ var bodyText = $("body").value
   });
 
   /* ---------------- 启动 ---------------- */
+  buildEmojiPanel();
   loadCfg();
   updateHead();
   $("fDate").value = today();
