@@ -3,6 +3,17 @@
         @apply text-3xl;
     }
 
+    /* 中文段落首行缩进两格 */
+    p {
+        text-indent: 2em;
+    }
+
+    /* 引用和列表里的段落不缩进 */
+    blockquote p,
+    li p {
+        text-indent: 0;
+    }
+
     h1, h2, h3, h4, h5, h6 {
         .anchor {
             @apply transition -m-0.5 ml-[0.2ch] p-0.5 select-none opacity-0 no-underline !important;
