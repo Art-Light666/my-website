@@ -5,7 +5,6 @@
  * 计数规则：
  *   page:<path>  每打开一次这个页面 +1     （文章阅读量，每次导航都算）
  *   site:pv      30 分钟内的连续浏览算一次   （访问人次，站内跳转不重复加）
- *   site:uv      每个浏览器只算一次          （访客数，靠一年期 cookie）
  */
 
 function getKV(env) {
@@ -63,17 +62,12 @@ export async function onRequest(context) {
 		const cookieHeader = request.headers.get("cookie");
 		const pageKey = `page:${path}`;
 
-		const [pageRaw, pvRaw, uvRaw] = await Promise.all([
-			kv.get(pageKey),
-			kv.get("site:pv"),
-			kv.get("site:uv"),
-		]);
+		const [pageRaw, pvRaw] = await Promise.all([kv.get(pageKey), kv.get("site:pv")]);
 
 		// 每次打开页面都算一次阅读
 		const pageViews = toInt(pageRaw) + 1;
 
 		let siteViews = toInt(pvRaw);
-		let siteUv = toInt(uvRaw);
 		const cookies = [];
 		const writes = [kv.put(pageKey, String(pageViews))];
 
@@ -86,18 +80,10 @@ export async function onRequest(context) {
 		}
 		cookies.push("bz_sess=1; Max-Age=1800; Path=/; SameSite=Lax");
 
-		// 访客数：每个浏览器一辈子只算一次
-		const hasUv = readCookie(cookieHeader, "bz_uv") === "1";
-		const uvReset = uvRaw === null;
-		if (!hasUv || uvReset) {
-			siteUv += 1;
-			writes.push(kv.put("site:uv", String(siteUv)));
-			cookies.push("bz_uv=1; Max-Age=31536000; Path=/; SameSite=Lax");
-		}
 
 		await Promise.all(writes);
 
-		return respond({ path, pageViews, siteViews, siteUv, newVisit: !hasSession }, 200, cookies);
+		return respond({ path, pageViews, siteViews, newVisit: !hasSession }, 200, cookies);
 	} catch (error) {
 		return respond(
 			{ error: "exception", message: error && error.message ? error.message : String(error) },

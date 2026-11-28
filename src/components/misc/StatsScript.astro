@@ -7,7 +7,7 @@
   页面标记约定：
     data-bz-container="site_pv"   容器（拿到数据后显示）
     data-bz="site_pv"             数值节点
-  可用键：site_pv（总访问人次）/ site_uv（访客数）/ page_pv（本页阅读量）
+  可用键：site_pv（总访问次数）/ page_pv（本页阅读量）
 -->
 
 <script>
@@ -15,7 +15,7 @@
 	const TIMEOUT = 5000;
 
 	function applyStats(values: Record<string, number | undefined>): void {
-		for (const key of ["site_pv", "site_uv", "page_pv"]) {
+		for (const key of ["site_pv", "page_pv"]) {
 			const value = values[key];
 			if (value === undefined || value === null || Number.isNaN(value)) {
 				continue;
@@ -47,7 +47,6 @@
 			}
 			applyStats({
 				site_pv: data.siteViews,
-				site_uv: data.siteUv,
 				page_pv: data.pageViews,
 			});
 		} catch {
