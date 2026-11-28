@@ -461,7 +461,7 @@
 
   function renderPreview() {
     var box = $("preview");
-    box.innerHTML = md($("body").value);
+    box.innerHTML = md(normalizeParagraphs($("body").value));
     box.querySelectorAll("img").forEach(function (img) {
       var raw = img.getAttribute("src") || "";
       if (localImages[raw]) {
