@@ -59,6 +59,19 @@
   .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
   @media (max-width: 900px) { .editor-grid { grid-template-columns: 1fr; } }
   #body { min-height: 380px; font-family: var(--mono); font-size: 13.5px; line-height: 1.75; }
+  /* 刚上传的图片缩略图 */
+  .img-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .img-strip:empty { display: none; }
+  .img-strip figure { margin: 0; width: 88px; text-align: center; }
+  .img-strip img {
+    width: 88px; height: 88px; object-fit: cover;
+    border-radius: 8px; border: 1px solid var(--border); display: block;
+  }
+  .img-strip figcaption {
+    font-size: 10px; color: var(--muted); margin-top: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
   /* 表情面板 */
   .emoji-panel {
     display: none;
@@ -219,6 +232,7 @@
           <input type="file" id="fileImage" accept="image/*" style="display:none">
         </label>
       </div>
+      <div class="img-strip" id="imgStrip"></div>
       <div class="emoji-panel" id="emojiPanel"></div>
       <div class="editor-grid">
         <textarea id="body" placeholder="# 小标题&#10;&#10;正文……"></textarea>
@@ -442,8 +456,24 @@
   }
 
   var previewTimer = null;
+// 刚上传、还没部署到线上的图片：本地 blob 预览
+  var localImages = {};
+
   function renderPreview() {
-    $("preview").innerHTML = md($("body").value);
+    var box = $("preview");
+    box.innerHTML = md($("body").value);
+    box.querySelectorAll("img").forEach(function (img) {
+      var raw = img.getAttribute("src") || "";
+      if (localImages[raw]) {
+        img.src = localImages[raw];
+      }
+      img.addEventListener("error", function () {
+        img.style.background = "var(--bg-soft)";
+        img.style.border = "1px dashed var(--border)";
+        img.style.minHeight = "60px";
+        img.alt = (img.alt || "") + "（图片还没部署好）";
+      });
+    });
   }
 
   function onBodyInput() {
@@ -472,6 +502,33 @@
     box.dataset.built = "1";
   }
 
+  function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text);
+        return;
+      }
+    } catch (e) { /* 继续走下面的兜底 */ }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.top = "-1000px";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) { /* ignore */ }
+    document.body.removeChild(ta);
+  }
+  function insertAtCursor(text) {
+    var ta = $("body");
+    var start = ta.selectionStart;
+    var end = ta.selectionEnd;
+    if (typeof start !== "number") { start = ta.value.length; end = start; }
+    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    ta.focus();
+    var pos = start + text.length;
+    ta.setSelectionRange(pos, pos);
+    onBodyInput();
+  }
   function insertEmoji(ch) {
     var ta = $("body");
     var start = ta.selectionStart;
@@ -730,13 +787,32 @@ var bodyText = $("body").value
       api("/repos/" + cfg.repo + "/contents/public/" + name, {
         method: "PUT",
         body: { message: "upload: " + file.name, content: b64, branch: cfg.branch }
-      }).then(function () {
-        var ta = $("body");
-        var snippet = "![" + file.name.replace(/\.[^.]+$/, "") + "](/" + name + ")";
-        var start = ta.selectionStart;
-        ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(start);
+}).then(function () {
+        var publicPath = "/" + name;
+        var blobUrl = URL.createObjectURL(file);
+        localImages[publicPath] = blobUrl;
+
+        var alt = file.name.replace(/\.[^.]+$/, "");
+        var snippet = "![" + alt + "](" + publicPath + ")";
+        insertAtCursor(snippet);
         renderPreview();
-        setStatus("status", "图片已上传：/" + name, "ok");
+
+        // 缩略图反馈
+        var strip = $("imgStrip");
+        var fig = document.createElement("figure");
+        var im = document.createElement("img");
+        im.src = blobUrl;
+        im.alt = alt;
+        var cap = document.createElement("figcaption");
+        cap.textContent = publicPath.replace("/uploads/", "");
+        fig.appendChild(im);
+        fig.appendChild(cap);
+        fig.title = "点击复制路径：" + publicPath;
+        fig.style.cursor = "pointer";
+        fig.addEventListener("click", function () { copyText(publicPath); });
+        strip.appendChild(fig);
+
+        setStatus("status", "图片已上传并插入正文（编辑器里能立刻看到，网站上要等 1~2 分钟）", "ok");
       }).catch(function (e) {
         setStatus("status", "上传失败：" + e.message, "err");
       });
