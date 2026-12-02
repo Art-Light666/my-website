@@ -284,9 +284,21 @@ const stepBtnCls =
 					skillSel.value = state.skill;
 					syncRatio();
 				}
+				syncResistance();
 				run();
 			}
 
+			// 按「角色属性」自动取敌人的对应抗性
+			function syncResistance() {
+				var c = getCharacter(state.character);
+				var e = getEnemy(state.enemy);
+				if (!c || !e) return;
+				if (e.resByElement && typeof e.resByElement[c.element] === "number") {
+					resEl.value = e.resByElement[c.element];
+				} else if (typeof e.res === "number") {
+					resEl.value = e.res;
+				}
+			}
 			function syncRatio() {
 				var r = getSkillRatio(state.character, skillSel.value);
 				if (r !== null) ratioEl.value = r;
@@ -296,10 +308,7 @@ const stepBtnCls =
 			function selectEnemy(id, keepValues) {
 				state.enemy = id;
 				markSelected(enemiesBox, id);
-				var e = getEnemy(id);
-				if (e && !keepValues) {
-					resEl.value = e.res;
-				}
+				if (!keepValues) syncResistance();
 				run();
 			}
 

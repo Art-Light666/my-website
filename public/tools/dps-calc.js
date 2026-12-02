@@ -44,8 +44,9 @@ function calcDamage(input) {
 	const char = getCharacter(input.character);
 	const enemy = typeof getEnemy === "function" ? getEnemy(input.enemy) : null;
 
+	// 界面上手填的倍率优先；只有留空（0）时才回退到角色表里的技能倍率
 	const skillRatio = getSkillRatio(input.character, input.skill);
-	const ratio = (skillRatio !== null ? skillRatio : input.ratio) / 100;
+	const ratio = (input.ratio > 0 ? input.ratio : skillRatio || 0) / 100;
 
 	const charLv = input.charLv || 90; // 界面不再设角色等级，默认按满级 90 算
 	const enemyLv = ENEMY_LEVEL_BY_WORLD[input.worldLevel] || 90;
@@ -54,11 +55,19 @@ function calcDamage(input) {
 	/* ---------- 防御乘区（鸣潮公式） ----------
 	   怪物防御 = 792 + 8 × 怪物等级
 	   攻击方系数 = 800 + 8 × 角色等级 */
-	const enemyDef = (792 + 8 * enemyLv) * (1 - pen);
+	// 敌人填了防御力就用它，否则按 792 + 8×等级 推算
+	const baseDef = enemy && typeof enemy.def === "number" && enemy.def > 0 ? enemy.def : 792 + 8 * enemyLv;
+	const enemyDef = baseDef * (1 - pen);
 	const defense = (800 + 8 * charLv) / (enemyDef + 800 + 8 * charLv);
 
 	/* ---------- 其他乘区 ---------- */
-	const resist = 1 - input.res / 100; // 抗性区
+	// 抗性区：敌人配了对应属性抗性就用它，否则用界面上的抗性
+	let resPct = input.res;
+	if (enemy && char && enemy.resByElement && typeof enemy.resByElement[char.element] === "number") {
+		resPct = enemy.resByElement[char.element];
+	}
+	const resist = 1 - resPct / 100;
+
 	const bonus = 1 + input.bonus / 100; // 伤害加成区
 	const amplify = 1 + (input.amplify || 0) / 100; // 伤害加深区
 
@@ -88,7 +97,7 @@ function calcDamage(input) {
 		},
 		{
 			label: "使用倍率",
-			value: skillRatio !== null ? skillRatio : input.ratio,
+			value: input.ratio > 0 ? input.ratio : skillRatio || 0,
 			unit: "%",
 			tip: (char ? char.name : "未选角色") + " / " + (enemy ? enemy.name : "未选敌人"),
 		},

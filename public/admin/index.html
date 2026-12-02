@@ -1055,10 +1055,26 @@
     if (isChar) {
       html += formRow("属性", "edElement", item.element, "text", "气动 / 热熔 / 导电 / 衍射 / 湮灭 / 冷凝");
     } else {
-      html += formRow("抗性 %", "edRes", item.res != null ? item.res : 10, "number", "百分数，填 10 表示 10% 抗性");
+      html += formRow("基础抗性 %", "edRes", item.res != null ? item.res : 10, "number", "通用抗性，大世界一般是 10");
     }
     html += formRow("主题颜色", "edColor", item.color, "text", "十六进制，如 #22d3ee。没有头像时用这个颜色画色块");
     html += "</div>";
+
+    if (!isChar) {
+      html += sectionTitle("防御");
+      html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">';
+      html += formRow("防御力", "edDef", item.def != null ? item.def : 0, "number", "填 0 就按 792 + 8×敌人等级 自动推算");
+      html += "</div>";
+
+      html += sectionTitle("各属性抗性 %");
+      var ELEMENTS = ["气动", "热熔", "导电", "衍射", "湮灭", "冷凝"];
+      html += '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">';
+      ELEMENTS.forEach(function (el, i) {
+        var v = item.resByElement && typeof item.resByElement[el] === "number" ? item.resByElement[el] : 10;
+        html += formRow(el, "edResEl" + i, v, "number", "");
+      });
+      html += "</div>";
+    }
 
     if (isChar) {
       html += sectionTitle("② 技能");
@@ -1170,6 +1186,12 @@
       });
     } else {
       item.res = parseFloat($("edRes").value) || 0;
+      item.def = parseFloat($("edDef").value) || 0;
+      var ELEMENTS = ["气动", "热熔", "导电", "衍射", "湮灭", "冷凝"];
+      item.resByElement = {};
+      ELEMENTS.forEach(function (el, i) {
+        item.resByElement[el] = parseFloat($("edResEl" + i).value) || 0;
+      });
     }
 
     return item;
