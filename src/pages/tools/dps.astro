@@ -192,6 +192,7 @@ const stepBtnCls =
 	<script is:inline src="/tools/dps-calc.js"></script>
 	<script is:inline>
 		(function () {
+			function start() {
 			var STORE_KEY = "fuwari-dps-inputs-v3";
 			var outBox = document.getElementById("dps-out");
 			var errBox = document.getElementById("dps-error");
@@ -480,6 +481,33 @@ const stepBtnCls =
 			}
 
 			run();
+			}
+
+			/* 无刷新跳转（swup）时外部脚本不会重新执行，
+			   这里手动确保三个脚本都加载好，再启动界面 */
+			function ensure(cb) {
+				if (typeof window.calcDamage === "function" && window.CHARACTERS && window.ENEMIES) {
+					cb();
+					return;
+				}
+				var srcs = ["/tools/characters.js", "/tools/enemies.js", "/tools/dps-calc.js"];
+				var left = srcs.length;
+				var fired = false;
+				srcs.forEach(function (src) {
+					var s = document.createElement("script");
+					s.src = src;
+					s.onload = s.onerror = function () {
+						left -= 1;
+						if (left === 0 && !fired) {
+							fired = true;
+							cb();
+						}
+					};
+					document.head.appendChild(s);
+				});
+			}
+
+			ensure(start);
 		})();
 	</script>
 </MainGridLayout>
