@@ -1,17 +1,20 @@
 ---
 import MainGridLayout from "../../layouts/MainGridLayout.astro";
 
-// 手填的面板输入框
+// 面板输入
 const fields = [
 	{ key: "atk", label: "攻击力", value: "2000" },
 	{ key: "bonus", label: "伤害加成 %", value: "50" },
 	{ key: "cr", label: "暴击率 %", value: "70" },
 	{ key: "cd", label: "暴击伤害 %", value: "150" },
 	{ key: "pen", label: "防御穿透 %", value: "0" },
-	{ key: "res", label: "敌人抗性 %", value: "10" },
-	{ key: "enemyLv", label: "敌人等级", value: "90" },
 	{ key: "duration", label: "轴长（秒）", value: "12" },
 ];
+
+const inputCls =
+	"w-full h-9 px-3 rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]";
+const stepBtnCls =
+	"w-9 h-9 rounded-lg text-lg font-bold text-black/70 dark:text-white/70 bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] transition hover:text-[var(--primary)] hover:border-[var(--primary)] active:scale-95";
 ---
 
 <MainGridLayout title="DPS 计算器" description="鸣潮伤害计算工具">
@@ -31,69 +34,101 @@ const fields = [
 				</button>
 			</div>
 
-			<!-- 角色选择 -->
-			<div class="mb-1 text-xs font-medium text-black/45 dark:text-white/45 transition">选择角色</div>
-			<div
-				id="dps-chars"
-				class="flex gap-2.5 overflow-x-auto pb-2 mb-5 -mx-1 px-1"
-				style="scrollbar-width: thin"
-			></div>
+			<!-- 我方 / 敌方 -->
+			<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+				<!-- 我方 -->
+				<div class="rounded-xl border border-[var(--line-divider)] p-4">
+					<div class="flex items-center gap-2 mb-3">
+						<span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+						<span class="text-sm font-bold text-black/75 dark:text-white/75 transition">我方</span>
+					</div>
 
-			<!-- 等级 + 技能 -->
-			<div class="flex flex-wrap items-end gap-5 mb-5">
-				<div>
-					<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">角色等级</div>
-					<div class="flex items-center gap-1.5">
-						<button
-							id="dps-lv-minus"
-							class="w-9 h-9 rounded-lg text-lg font-bold text-black/70 dark:text-white/70 bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] transition hover:text-[var(--primary)] hover:border-[var(--primary)] active:scale-95"
-						>
-							−
-						</button>
-						<input
-							id="dps-level"
-							data-key="charLv"
-							type="number"
-							min="1"
-							max="90"
-							value="90"
-							class="w-16 h-9 text-center rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
-						/>
-						<button
-							id="dps-lv-plus"
-							class="w-9 h-9 rounded-lg text-lg font-bold text-black/70 dark:text-white/70 bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] transition hover:text-[var(--primary)] hover:border-[var(--primary)] active:scale-95"
-						>
-							+
-						</button>
+					<div class="mb-1 text-xs font-medium text-black/45 dark:text-white/45 transition">角色</div>
+					<div id="dps-chars" class="flex gap-2.5 overflow-x-auto pb-2 mb-3 -mx-1 px-1"></div>
+
+					<div class="flex flex-wrap items-end gap-3">
+						<div>
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">等级</div>
+							<div class="flex items-center gap-1.5">
+								<button id="dps-lv-minus" class={stepBtnCls}>−</button>
+								<input
+									id="dps-level"
+									data-key="charLv"
+									type="number"
+									min="1"
+									max="90"
+									value="90"
+									class="w-16 h-9 text-center rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
+								/>
+								<button id="dps-lv-plus" class={stepBtnCls}>+</button>
+							</div>
+						</div>
+						<div class="flex-1 min-w-[150px]">
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">技能</div>
+							<select id="dps-skill" data-key="skill" data-type="text" class={inputCls}></select>
+						</div>
+						<div class="w-[110px]">
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">倍率 %</div>
+							<input
+								id="dps-ratio"
+								data-key="ratio"
+								data-default="100"
+								type="number"
+								step="any"
+								value="100"
+								class={inputCls}
+							/>
+						</div>
 					</div>
 				</div>
 
-				<div class="min-w-[200px]">
-					<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">技能</div>
-					<select
-						id="dps-skill"
-						data-key="skill"
-						data-type="text"
-						class="w-full h-9 px-3 rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
-					></select>
-				</div>
+				<!-- 敌方 -->
+				<div class="rounded-xl border border-[var(--line-divider)] p-4">
+					<div class="flex items-center gap-2 mb-3">
+						<span class="inline-block w-2 h-2 rounded-full bg-[#ef4444]"></span>
+						<span class="text-sm font-bold text-black/75 dark:text-white/75 transition">敌方</span>
+					</div>
 
-				<div class="min-w-[130px]">
-					<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">技能倍率 %</div>
-					<input
-						id="dps-ratio"
-						data-key="ratio"
-						data-default="100"
-						type="number"
-						step="any"
-						value="100"
-						class="w-full h-9 px-3 rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
-					/>
+					<div class="mb-1 text-xs font-medium text-black/45 dark:text-white/45 transition">敌人</div>
+					<div id="dps-enemies" class="flex gap-2.5 overflow-x-auto pb-2 mb-3 -mx-1 px-1"></div>
+
+					<div class="flex flex-wrap items-end gap-3">
+						<div>
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">等级</div>
+							<div class="flex items-center gap-1.5">
+								<button id="dps-elv-minus" class={stepBtnCls}>−</button>
+								<input
+									id="dps-elevel"
+									data-key="enemyLv"
+									data-default="90"
+									type="number"
+									min="1"
+									max="100"
+									value="90"
+									class="w-16 h-9 text-center rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
+								/>
+								<button id="dps-elv-plus" class={stepBtnCls}>+</button>
+							</div>
+						</div>
+						<div class="w-[120px]">
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">抗性 %</div>
+							<input
+								id="dps-res"
+								data-key="res"
+								data-default="10"
+								type="number"
+								step="any"
+								value="10"
+								class={inputCls}
+							/>
+						</div>
+					</div>
 				</div>
 			</div>
 
-			<!-- 面板输入 -->
-			<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-2">
+			<!-- 面板 -->
+			<div class="mb-1 text-xs font-medium text-black/45 dark:text-white/45 transition">面板（从游戏里抄）</div>
+			<div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-1">
 				{
 					fields.map((f) => (
 						<label class="flex flex-col gap-1.5">
@@ -104,143 +139,153 @@ const fields = [
 								data-key={f.key}
 								data-default={f.value}
 								value={f.value}
-								class="w-full px-3 py-2 rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
+								class={inputCls}
 							/>
 						</label>
 					))
 				}
 			</div>
 
-			<!-- 错误提示 -->
+			<!-- 错误 -->
 			<div id="dps-error" class="hidden mt-4 px-4 py-3 rounded-lg text-sm text-white bg-[#ef4444] transition"></div>
 
 			<!-- 结果 -->
 			<div id="dps-out" class="grid grid-cols-2 md:grid-cols-5 gap-3 mt-5"></div>
 
 			<p class="text-xs text-black/35 dark:text-white/35 mt-6 transition">
-				角色数据：<code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/characters.js</code>
-				· 计算逻辑：<code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/dps-calc.js</code>
-				· 头像目录：<code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/avatars/</code>
+				角色 <code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/characters.js</code>
+				· 敌人 <code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/enemies.js</code>
+				· 计算 <code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)]">/tools/dps-calc.js</code>
 			</p>
 		</div>
 	</div>
 
 	<script is:inline src="/tools/characters.js"></script>
+	<script is:inline src="/tools/enemies.js"></script>
 	<script is:inline src="/tools/dps-calc.js"></script>
 	<script is:inline>
 		(function () {
-			var STORE_KEY = "fuwari-dps-inputs-v2";
+			var STORE_KEY = "fuwari-dps-inputs-v3";
 			var outBox = document.getElementById("dps-out");
 			var errBox = document.getElementById("dps-error");
 			var charsBox = document.getElementById("dps-chars");
+			var enemiesBox = document.getElementById("dps-enemies");
 			var skillSel = document.getElementById("dps-skill");
-			var levelEl = document.getElementById("dps-level");
 			var ratioEl = document.getElementById("dps-ratio");
+			var levelEl = document.getElementById("dps-level");
+			var eLevelEl = document.getElementById("dps-elevel");
+			var resEl = document.getElementById("dps-res");
 
-			var state = { character: null, skill: null };
+			var state = { character: null, skill: null, enemy: null };
 
 			function allInputs() {
 				return Array.prototype.slice.call(document.querySelectorAll("[data-key]"));
 			}
 
-			function clampLevel(v) {
-				v = Math.round(v || 1);
-				if (v < 1) v = 1;
-				if (v > 90) v = 90;
-				return v;
+			function clamp(v, lo, hi) {
+				v = Math.round(v || lo);
+				return v < lo ? lo : v > hi ? hi : v;
 			}
 
-			/* ---------- 角色头像选择器 ---------- */
-			function renderCharacters() {
-				var list = window.CHARACTERS || [];
+			/* ---------- 通用选择器 ---------- */
+			function renderPicker(box, list, dir, onPick, colorOf) {
 				if (!list.length) {
-					charsBox.innerHTML =
-						'<div class="text-sm text-black/40 dark:text-white/40">characters.js 里还没有角色</div>';
+					box.innerHTML = '<div class="text-sm text-black/40 dark:text-white/40">还没有数据</div>';
 					return;
 				}
-
-				charsBox.innerHTML = list
-					.map(function (c) {
-						var initial = (c.name || "?").slice(0, 1);
+				box.innerHTML = list
+					.map(function (item) {
+						var initial = (item.name || "?").slice(0, 1);
+						var color = colorOf ? colorOf(item) : item.color || "#888";
 						return (
-							'<button class="dps-char group flex-none flex flex-col items-center gap-1.5 transition" data-id="' +
-							c.id +
+							'<button class="picker-item group flex-none flex flex-col items-center gap-1.5 transition" data-id="' +
+							item.id +
 							'">' +
-							'<span class="dps-char-img relative w-14 h-14 rounded-xl overflow-hidden border-2 border-transparent transition group-hover:border-[var(--primary)]/40" style="background:linear-gradient(135deg,' +
-							c.color +
+							'<span class="picker-img relative w-14 h-14 rounded-xl overflow-hidden border-2 border-transparent transition group-hover:border-[var(--primary)]/40" style="background:linear-gradient(135deg,' +
+							color +
 							'33,' +
-							c.color +
+							color +
 							'0d)">' +
-							'<span class="absolute inset-0 flex items-center justify-center text-lg font-bold" style="color:' +
-							c.color +
+							'<span class="absolute inset-0 flex items-center justify-center text-lg font-bold pointer-events-none" style="color:' +
+							color +
 							'">' +
 							initial +
 							"</span>" +
-							'<img src="/tools/avatars/' +
-							c.id +
+							'<img src="/tools/' +
+							dir +
+							"/" +
+							item.id +
 							'.png" alt="' +
-							c.name +
+							item.name +
 							'" class="absolute inset-0 w-full h-full object-cover" onerror="this.style.display=\'none\'">' +
 							"</span>" +
-							'<span class="text-[11px] text-black/55 dark:text-white/55 transition dps-char-name">' +
-							c.name +
+							'<span class="picker-name text-[11px] text-black/55 dark:text-white/55 transition text-center leading-tight" style="max-width:56px">' +
+							item.name +
 							"</span>" +
 							"</button>"
 						);
 					})
 					.join("");
 
-				Array.prototype.forEach.call(charsBox.querySelectorAll(".dps-char"), function (btn) {
+				Array.prototype.forEach.call(box.querySelectorAll(".picker-item"), function (btn) {
 					btn.addEventListener("click", function () {
-						selectCharacter(btn.dataset.id);
+						onPick(btn.dataset.id);
 					});
 				});
 			}
 
-			function selectCharacter(id) {
-				state.character = id;
-				var list = window.CHARACTERS || [];
-				var c = list.find(function (x) {
-					return x.id === id;
-				});
-
-				Array.prototype.forEach.call(charsBox.querySelectorAll(".dps-char"), function (btn) {
+			function markSelected(box, id) {
+				Array.prototype.forEach.call(box.querySelectorAll(".picker-item"), function (btn) {
 					var on = btn.dataset.id === id;
-					btn.querySelector(".dps-char-img").className =
-						"dps-char-img relative w-14 h-14 rounded-xl overflow-hidden border-2 transition " +
+					btn.querySelector(".picker-img").className =
+						"picker-img relative w-14 h-14 rounded-xl overflow-hidden border-2 transition " +
 						(on ? "border-[var(--primary)]" : "border-transparent group-hover:border-[var(--primary)]/40");
-					btn.querySelector(".dps-char-name").className =
-						"text-[11px] transition dps-char-name " +
+					btn.querySelector(".picker-name").className =
+						"picker-name text-[11px] transition text-center leading-tight " +
 						(on ? "text-[var(--primary)] font-bold" : "text-black/55 dark:text-white/55");
 				});
+			}
 
-				// 技能下拉
+			/* ---------- 我方 ---------- */
+			function selectCharacter(id) {
+				state.character = id;
+				markSelected(charsBox, id);
+				var c = getCharacter(id);
+
 				skillSel.innerHTML = (c && c.skills ? c.skills : [])
 					.map(function (s) {
-						return (
-							'<option value="' + s.id + '">' + s.name + "（" + s.ratio * (s.hits || 1) + "%）</option>"
-						);
+						return '<option value="' + s.id + '">' + s.name + "（" + s.ratio * (s.hits || 1) + "%）</option>";
 					})
 					.join("");
 
 				if (c && c.skills && c.skills.length) {
 					state.skill = c.skills[0].id;
 					skillSel.value = state.skill;
-					syncRatioFromSkill();
+					syncRatio();
 				}
-
 				run();
 			}
 
-			/* ---------- 选技能时自动带出倍率 ---------- */
-			function syncRatioFromSkill() {
+			function syncRatio() {
 				var r = getSkillRatio(state.character, skillSel.value);
 				if (r !== null) ratioEl.value = r;
 			}
 
-			/* ---------- 读输入 ---------- */
+			/* ---------- 敌方 ---------- */
+			function selectEnemy(id, keepValues) {
+				state.enemy = id;
+				markSelected(enemiesBox, id);
+				var e = getEnemy(id);
+				if (e && !keepValues) {
+					eLevelEl.value = e.level;
+					resEl.value = e.res;
+				}
+				run();
+			}
+
+			/* ---------- 读取 ---------- */
 			function readInputs() {
-				var obj = { character: state.character, skill: skillSel.value };
+				var obj = { character: state.character, skill: skillSel.value, enemy: state.enemy };
 				allInputs().forEach(function (el) {
 					if (el.dataset.type === "text") {
 						obj[el.dataset.key] = el.value;
@@ -252,10 +297,9 @@ const fields = [
 				return obj;
 			}
 
-			/* ---------- 渲染结果 ---------- */
+			/* ---------- 结果 ---------- */
 			function fmt(n) {
-				if (!isFinite(n)) return "—";
-				return Math.round(n).toLocaleString("zh-CN");
+				return isFinite(n) ? Math.round(n).toLocaleString("zh-CN") : "—";
 			}
 
 			function renderCards(rows) {
@@ -296,26 +340,22 @@ const fields = [
 			function run() {
 				errBox.classList.add("hidden");
 				var data = readInputs();
-
 				if (typeof window.calcDamage !== "function") {
 					errBox.textContent = "找不到 calcDamage()，检查 /tools/dps-calc.js";
 					errBox.classList.remove("hidden");
 					return;
 				}
-
 				try {
 					renderCards(window.calcDamage(data));
 				} catch (e) {
 					errBox.textContent = "计算出错：" + (e && e.message ? e.message : String(e));
 					errBox.classList.remove("hidden");
 				}
-
 				try {
-					var save = {};
+					var save = { __char: state.character, __enemy: state.enemy };
 					allInputs().forEach(function (el) {
 						if (el.dataset.type !== "text") save[el.dataset.key] = parseFloat(el.value);
 					});
-					save.__char = state.character;
 					localStorage.setItem(STORE_KEY, JSON.stringify(save));
 				} catch (e) {
 					/* ignore */
@@ -323,20 +363,22 @@ const fields = [
 			}
 
 			/* ---------- 等级步进 ---------- */
-			function stepLevel(d) {
-				levelEl.value = clampLevel(parseFloat(levelEl.value) + d);
-				run();
+			function bindStepper(minusId, plusId, inputEl, lo, hi) {
+				document.getElementById(minusId).addEventListener("click", function () {
+					inputEl.value = clamp(parseFloat(inputEl.value) - 1, lo, hi);
+					run();
+				});
+				document.getElementById(plusId).addEventListener("click", function () {
+					inputEl.value = clamp(parseFloat(inputEl.value) + 1, lo, hi);
+					run();
+				});
+				inputEl.addEventListener("change", function () {
+					inputEl.value = clamp(parseFloat(inputEl.value), lo, hi);
+					run();
+				});
 			}
-			document.getElementById("dps-lv-minus").addEventListener("click", function () {
-				stepLevel(-1);
-			});
-			document.getElementById("dps-lv-plus").addEventListener("click", function () {
-				stepLevel(1);
-			});
-			levelEl.addEventListener("change", function () {
-				levelEl.value = clampLevel(parseFloat(levelEl.value));
-				run();
-			});
+			bindStepper("dps-lv-minus", "dps-lv-plus", levelEl, 1, 90);
+			bindStepper("dps-elv-minus", "dps-elv-plus", eLevelEl, 1, 100);
 
 			/* ---------- 事件 ---------- */
 			var timer = null;
@@ -348,13 +390,8 @@ const fields = [
 			});
 			skillSel.addEventListener("change", function () {
 				state.skill = skillSel.value;
-				syncRatioFromSkill();
+				syncRatio();
 				run();
-			});
-			ratioEl.addEventListener("input", function () {
-				// 手改倍率后就不再被技能覆盖（直到重新选技能）
-				clearTimeout(timer);
-				timer = setTimeout(run, 150);
 			});
 
 			document.getElementById("dps-reset").addEventListener("click", function () {
@@ -364,9 +401,8 @@ const fields = [
 					}
 				});
 				levelEl.value = 90;
-				if (window.CHARACTERS && window.CHARACTERS.length) {
-					selectCharacter(window.CHARACTERS[0].id);
-				}
+				if (window.CHARACTERS && window.CHARACTERS.length) selectCharacter(window.CHARACTERS[0].id);
+				if (window.ENEMIES && window.ENEMIES.length) selectEnemy(window.ENEMIES[0].id);
 				try {
 					localStorage.removeItem(STORE_KEY);
 				} catch (e) {
@@ -376,9 +412,9 @@ const fields = [
 			});
 
 			/* ---------- 启动 ---------- */
-			renderCharacters();
+			renderPicker(charsBox, window.CHARACTERS || [], "avatars", selectCharacter, null);
+			renderPicker(enemiesBox, window.ENEMIES || [], "enemies", selectEnemy, null);
 
-			// 恢复上次的状态
 			var restored = false;
 			try {
 				var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
@@ -389,21 +425,35 @@ const fields = [
 						}
 					});
 					if (saved.__char) {
-						selectCharacter(saved.__char);
-						restored = true;
+						state.character = saved.__char;
+						markSelected(charsBox, saved.__char);
+						var c = getCharacter(saved.__char);
+						skillSel.innerHTML = (c && c.skills ? c.skills : [])
+							.map(function (s) {
+								return '<option value="' + s.id + '">' + s.name + "（" + s.ratio * (s.hits || 1) + "%）</option>";
+							})
+							.join("");
+						if (c && c.skills && c.skills.length) {
+							state.skill = c.skills[0].id;
+							skillSel.value = state.skill;
+						}
 					}
+					if (saved.__enemy) {
+						state.enemy = saved.__enemy;
+						markSelected(enemiesBox, saved.__enemy);
+					}
+					restored = true;
 				}
 			} catch (e) {
 				/* ignore */
 			}
 
 			if (!restored) {
-				if (window.CHARACTERS && window.CHARACTERS.length) {
-					selectCharacter(window.CHARACTERS[0].id);
-				} else {
-					run();
-				}
+				if (window.CHARACTERS && window.CHARACTERS.length) selectCharacter(window.CHARACTERS[0].id);
+				if (window.ENEMIES && window.ENEMIES.length) selectEnemy(window.ENEMIES[0].id);
 			}
+
+			run();
 		})();
 	</script>
 </MainGridLayout>

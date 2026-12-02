@@ -31,6 +31,7 @@
 
 function calcDamage(input) {
 	const char = getCharacter(input.character);
+	const enemy = typeof getEnemy === "function" ? getEnemy(input.enemy) : null;
 	// 优先用技能表里的倍率，没有就用界面上手填的
 	const skillRatio = getSkillRatio(input.character, input.skill);
 	const ratio = (skillRatio !== null ? skillRatio : input.ratio) / 100;
@@ -63,7 +64,7 @@ function calcDamage(input) {
 			label: "使用倍率",
 			value: skillRatio !== null ? skillRatio : input.ratio,
 			unit: "%",
-			tip: char ? char.name : "未选择角色",
+			tip: (char ? char.name : "未选角色") + " / " + (enemy ? enemy.name : "未选敌人"),
 		},
 	];
 }
