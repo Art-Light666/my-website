@@ -8,6 +8,7 @@ const fields = [
 	{ key: "cr", label: "暴击率 %", value: "70" },
 	{ key: "cd", label: "暴击伤害 %", value: "150" },
 	{ key: "pen", label: "防御穿透 %", value: "0" },
+	{ key: "amplify", label: "伤害加深 %", value: "0" },
 	{ key: "duration", label: "轴长（秒）", value: "12" },
 ];
 
@@ -158,7 +159,16 @@ const stepBtnCls =
 
 			<div class="mt-6 pt-5 border-t border-[var(--line-divider)] space-y-2">
 				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
-					<b class="text-black/60 dark:text-white/60">伤害公式：</b>攻击力 × 技能倍率 ×（1 + 伤害加成）× 暴击区 × 防御区 × 抗性区。暴击期望 = 1 + 暴击率 ×（暴击伤害 − 1）。
+					<b class="text-black/60 dark:text-white/60">伤害公式：</b>基数区 × 倍率乘区 × 伤害加成乘区 × 伤害加深区 × 暴击乘区 × 防御乘区 × 抗性乘区。
+				</p>
+				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
+					<b class="text-black/60 dark:text-white/60">防御乘区（等级成长）：</b>
+					(800 + 8×角色等级) ÷ (怪物防御×(1−穿透) + 800 + 8×角色等级)，其中怪物防御 = 792 + 8×怪物等级。
+					不穿透时化简为 <b>(100 + 角色等级) ÷ (199 + 敌人等级 + 角色等级)</b>。
+				</p>
+				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
+					<b class="text-black/60 dark:text-white/60">暴击乘区：</b>不暴击 ×1，暴击 ×暴击伤害，期望 = 1 + 暴击率 ×（暴击伤害 − 1），基础暴击伤害 150%。
+					<b class="text-black/60 dark:text-white/60">抗性乘区：</b>1 − 抗性，大世界怪物基础全抗 10%，同属性怪额外 +30%。
 				</p>
 				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
 					<b class="text-black/60 dark:text-white/60">世界等级：</b>《鸣潮》敌人不按固定等级出场，而是随世界等级变化。选好敌人后调世界等级，敌方等级和抗性会跟着变。
