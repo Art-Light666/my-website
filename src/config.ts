@@ -55,7 +55,7 @@ export const navBarConfig: NavBarConfig = {
 			url: "downloads/",
 		},
 		{
-			name: "计算器",
+			name: "鸣潮工具（未完工）",
 			url: "tools/dps/",
 		},
 		{
