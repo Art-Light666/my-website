@@ -94,20 +94,20 @@ const stepBtnCls =
 
 					<div class="flex flex-wrap items-end gap-3">
 						<div>
-							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">等级</div>
+							<div class="mb-1.5 text-xs font-medium text-black/45 dark:text-white/45 transition">世界等级</div>
 							<div class="flex items-center gap-1.5">
-								<button id="dps-elv-minus" class={stepBtnCls}>−</button>
+								<button id="dps-wl-minus" class={stepBtnCls}>−</button>
 								<input
-									id="dps-elevel"
-									data-key="enemyLv"
-									data-default="90"
+									id="dps-worldlevel"
+									data-key="worldLevel"
+									data-default="8"
 									type="number"
 									min="1"
-									max="100"
-									value="90"
+									max="8"
+									value="8"
 									class="w-16 h-9 text-center rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
 								/>
-								<button id="dps-elv-plus" class={stepBtnCls}>+</button>
+								<button id="dps-wl-plus" class={stepBtnCls}>+</button>
 							</div>
 						</div>
 						<div class="w-[120px]">
@@ -173,7 +173,7 @@ const stepBtnCls =
 			var skillSel = document.getElementById("dps-skill");
 			var ratioEl = document.getElementById("dps-ratio");
 			var levelEl = document.getElementById("dps-level");
-			var eLevelEl = document.getElementById("dps-elevel");
+			var worldLevelEl = document.getElementById("dps-worldlevel");
 			var resEl = document.getElementById("dps-res");
 
 			var state = { character: null, skill: null, enemy: null };
@@ -277,7 +277,6 @@ const stepBtnCls =
 				markSelected(enemiesBox, id);
 				var e = getEnemy(id);
 				if (e && !keepValues) {
-					eLevelEl.value = e.level;
 					resEl.value = e.res;
 				}
 				run();
@@ -378,7 +377,7 @@ const stepBtnCls =
 				});
 			}
 			bindStepper("dps-lv-minus", "dps-lv-plus", levelEl, 1, 90);
-			bindStepper("dps-elv-minus", "dps-elv-plus", eLevelEl, 1, 100);
+			bindStepper("dps-wl-minus", "dps-wl-plus", worldLevelEl, 1, 8);
 
 			/* ---------- 事件 ---------- */
 			var timer = null;
