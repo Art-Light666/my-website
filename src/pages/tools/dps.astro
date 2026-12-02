@@ -5,10 +5,12 @@ import MainGridLayout from "../../layouts/MainGridLayout.astro";
 const fields = [
 	{ key: "atk", label: "攻击力", value: "2000" },
 	{ key: "bonus", label: "属性伤害加成 %", value: "50" },
+	{ key: "skillBonus", label: "技能伤害加成 %", value: "0" },
 	{ key: "cr", label: "暴击率 %", value: "70" },
 	{ key: "cd", label: "暴击伤害 %", value: "150" },
 	{ key: "pen", label: "防御穿透 %", value: "0" },
 	{ key: "amplify", label: "伤害加深 %", value: "0" },
+	{ key: "ratioBoost", label: "倍率提升 %", value: "0" },
 	{ key: "duration", label: "轴长（秒）", value: "12" },
 ];
 
@@ -117,7 +119,7 @@ const stepBtnCls =
 
 			<!-- 面板 -->
 			<div class="mb-1 text-xs font-medium text-black/45 dark:text-white/45 transition">面板（从游戏里抄）</div>
-			<div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-1">
+			<div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-1">
 				{
 					fields.map((f) => (
 						<label class="flex flex-col gap-1.5">
@@ -143,7 +145,19 @@ const stepBtnCls =
 
 			<div class="mt-6 pt-5 border-t border-[var(--line-divider)] space-y-2">
 				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
-					<b class="text-black/60 dark:text-white/60">伤害公式：</b>基数区 × 倍率乘区 × 伤害加成乘区 × 伤害加深区 × 暴击乘区 × 防御乘区 × 抗性乘区。
+					<b class="text-black/60 dark:text-white/60">伤害公式：</b>
+					基数区 × 倍率乘区 × 伤害加成乘区 × 伤害加深区 × 暴击乘区 × 防御乘区 × 抗性乘区。
+				</p>
+				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
+					<b class="text-black/60 dark:text-white/60">各乘区：</b>
+					倍率区 = 技能倍率 ×（1 + 倍率提升）；
+					加成区 = 1 + 属性伤害加成 + 技能类型加成；
+					加深区 = 1 + 伤害加深；
+					暴击区 = 期望 1 + 暴击率 ×（暴击伤害 − 1）；
+					防御区见下；抗性区 = 1 − 抗性（负抗性会增伤）。
+				</p>
+				<p class="text-xs leading-relaxed text-black/35 dark:text-white/35 transition">
+					注：库洛未公开完整公式，此处采用社区逆向整理（九游/NGA 等口径一致）的版本，仅供配装对比参考。
 				</p>
 				<p class="text-xs leading-relaxed text-black/40 dark:text-white/40 transition">
 					<b class="text-black/60 dark:text-white/60">防御乘区（等级成长）：</b>
