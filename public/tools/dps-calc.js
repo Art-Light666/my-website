@@ -47,7 +47,7 @@ function calcDamage(input) {
 	const skillRatio = getSkillRatio(input.character, input.skill);
 	const ratio = (skillRatio !== null ? skillRatio : input.ratio) / 100;
 
-	const charLv = input.charLv;
+	const charLv = input.charLv || 90; // 界面不再设角色等级，默认按满级 90 算
 	const enemyLv = ENEMY_LEVEL_BY_WORLD[input.worldLevel] || 90;
 	const pen = input.pen / 100;
 
@@ -84,7 +84,7 @@ function calcDamage(input) {
 			label: "防御乘区",
 			value: defense * 100,
 			unit: "%",
-			tip: charLv + " 级 vs " + enemyLv + " 级",
+			tip: "角色 " + charLv + " 级 vs 敌人 " + enemyLv + " 级",
 		},
 		{
 			label: "使用倍率",
