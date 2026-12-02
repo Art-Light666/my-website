@@ -55,6 +55,10 @@ export const navBarConfig: NavBarConfig = {
 			url: "downloads/",
 		},
 		{
+			name: "计算器",
+			url: "tools/dps/",
+		},
+		{
 			name: "GitHub",
 			url: "https://github.com/Art-Light666", // Internal links should not include the base path, as it is automatically added
 			external: true, // Show an external link icon and will open in a new tab

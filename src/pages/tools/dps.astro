@@ -1,0 +1,216 @@
+---
+import MainGridLayout from "../../layouts/MainGridLayout.astro";
+
+// 界面上的输入框：想加一个字段，在这里加一行就行
+const fields = [
+	{ key: "atk", label: "攻击力", value: "2000" },
+	{ key: "ratio", label: "技能倍率 %", value: "100" },
+	{ key: "bonus", label: "伤害加成 %", value: "50" },
+	{ key: "cr", label: "暴击率 %", value: "70" },
+	{ key: "cd", label: "暴击伤害 %", value: "150" },
+	{ key: "pen", label: "防御穿透 %", value: "0" },
+	{ key: "res", label: "敌人抗性 %", value: "10" },
+	{ key: "charLv", label: "角色等级", value: "90" },
+	{ key: "enemyLv", label: "敌人等级", value: "90" },
+	{ key: "duration", label: "轴长（秒）", value: "12" },
+];
+---
+
+<MainGridLayout title="DPS 计算器" description="鸣潮伤害计算工具">
+	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
+		<div class="card-base z-10 px-6 md:px-9 py-7 relative w-full onload-animation">
+			<!-- 标题 -->
+			<div class="flex items-center justify-between gap-3 mb-6">
+				<div class="flex items-center gap-3">
+					<span class="inline-block w-[3px] h-5 rounded-full bg-[var(--primary)]"></span>
+					<h1 class="font-bold text-2xl text-black/90 dark:text-white/90 transition">DPS 计算器</h1>
+				</div>
+				<button
+					id="dps-reset"
+					class="px-4 py-2 rounded-lg text-sm font-medium text-black/60 dark:text-white/60 bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] transition hover:text-[var(--primary)] hover:border-[var(--primary)]"
+				>
+					重置
+				</button>
+			</div>
+
+			<p class="text-sm text-black/45 dark:text-white/45 mb-6 ml-[15px] transition">
+				填好面板后自动计算，结果实时更新
+			</p>
+
+			<!-- 输入区 -->
+			<div class="grid grid-cols-2 md:grid-cols-3 gap-3 mb-2">
+				{
+					fields.map((f) => (
+						<label class="flex flex-col gap-1.5" data-wrap={f.key}>
+							<span class="text-xs font-medium text-black/50 dark:text-white/50 transition">{f.label}</span>
+							<input
+								type="number"
+								step="any"
+								data-key={f.key}
+								data-default={f.value}
+								value={f.value}
+								class="w-full px-3 py-2 rounded-lg text-sm bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-black/85 dark:text-white/85 outline-none transition focus:border-[var(--primary)]"
+							/>
+						</label>
+					))
+				}
+			</div>
+
+			<!-- 错误提示 -->
+			<div
+				id="dps-error"
+				class="hidden mt-4 px-4 py-3 rounded-lg text-sm text-white bg-[#ef4444] transition"
+			></div>
+
+			<!-- 结果区 -->
+			<div id="dps-out" class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5"></div>
+
+			<!-- 说明 -->
+			<p class="text-xs text-black/35 dark:text-white/35 mt-6 transition">
+				计算逻辑在
+				<code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)] text-black/60 dark:text-white/60">/tools/dps-calc.js</code>
+				里的 <code class="px-1.5 py-0.5 rounded bg-[var(--btn-regular-bg)] text-black/60 dark:text-white/60">calcDamage()</code>
+				函数
+			</p>
+		</div>
+	</div>
+
+	<script is:inline src="/tools/dps-calc.js"></script>
+	<script is:inline>
+		(function () {
+			var STORE_KEY = "fuwari-dps-inputs-v1";
+			var outBox = document.getElementById("dps-out");
+			var errBox = document.getElementById("dps-error");
+			var inputs = function () {
+				return Array.prototype.slice.call(document.querySelectorAll("[data-key]"));
+			};
+
+			function readInputs() {
+				var obj = {};
+				inputs().forEach(function (el) {
+					var v = parseFloat(el.value);
+					obj[el.dataset.key] = isFinite(v) ? v : 0;
+				});
+				return obj;
+			}
+
+			function showError(msg) {
+				errBox.textContent = "计算出错：" + msg;
+				errBox.classList.remove("hidden");
+			}
+
+			function clearError() {
+				errBox.classList.add("hidden");
+			}
+
+			function fmt(n) {
+				if (!isFinite(n)) return "—";
+				var rounded = Math.round(n);
+				return rounded.toLocaleString("zh-CN");
+			}
+
+			function renderCards(rows) {
+				if (!rows || !rows.length) {
+					outBox.innerHTML =
+						'<div class="col-span-full px-4 py-6 rounded-xl text-center text-sm text-black/40 dark:text-white/40 bg-[var(--btn-regular-bg)]">calcDamage() 还没有返回结果</div>';
+					return;
+				}
+
+				outBox.innerHTML = rows
+					.map(function (r) {
+						var label = r.label || "";
+						var unit = r.unit || "";
+						var tip = r.tip || "";
+						var color = r.highlight
+							? "text-[var(--primary)]"
+							: "text-black/85 dark:text-white/85";
+						var border = r.highlight ? "border-[var(--primary)]" : "border-[var(--line-divider)]";
+
+						return (
+							'<div class="px-4 py-4 rounded-xl bg-[var(--btn-regular-bg)] border ' +
+							border +
+							' transition">' +
+							'<div class="text-xs text-black/45 dark:text-white/45 mb-1.5 truncate">' +
+							label +
+							"</div>" +
+							'<div class="text-xl font-bold ' +
+							color +
+							' truncate">' +
+							fmt(r.value) +
+							'<span class="text-xs font-normal ml-0.5 opacity-60">' +
+							unit +
+							"</span></div>" +
+							(tip
+								? '<div class="text-[10px] text-black/30 dark:text-white/30 mt-1 truncate">' + tip + "</div>"
+								: "") +
+							"</div>"
+						);
+					})
+					.join("");
+			}
+
+			function run() {
+				clearError();
+				var data = readInputs();
+
+				if (typeof window.calcDamage !== "function") {
+					showError("找不到 calcDamage()，检查 /tools/dps-calc.js 是否加载成功");
+					return;
+				}
+
+				try {
+					renderCards(window.calcDamage(data));
+				} catch (e) {
+					showError(e && e.message ? e.message : String(e));
+				}
+
+				try {
+					localStorage.setItem(STORE_KEY, JSON.stringify(data));
+				} catch (e) {
+					/* 隐私模式忽略 */
+				}
+			}
+
+			// 恢复上次填的值
+			try {
+				var saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+				if (saved) {
+					inputs().forEach(function (el) {
+						if (typeof saved[el.dataset.key] === "number") {
+							el.value = saved[el.dataset.key];
+						}
+					});
+				}
+			} catch (e) {
+				/* ignore */
+			}
+
+			// 输入即算（防抖 150ms）
+			var timer = null;
+			inputs().forEach(function (el) {
+				el.addEventListener("input", function () {
+					clearTimeout(timer);
+					timer = setTimeout(run, 150);
+				});
+			});
+
+			// 重置
+			var resetBtn = document.getElementById("dps-reset");
+			if (resetBtn) {
+				resetBtn.addEventListener("click", function () {
+					inputs().forEach(function (el) {
+						el.value = el.dataset.default;
+					});
+					try {
+						localStorage.removeItem(STORE_KEY);
+					} catch (e) {
+						/* ignore */
+					}
+					run();
+				});
+			}
+
+			run();
+		})();
+	</script>
+</MainGridLayout>
