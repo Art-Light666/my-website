@@ -188,6 +188,7 @@
     <button class="tab is-active" data-tab="new">写新的</button>
     <button class="tab" data-tab="list">已有文章</button>
     <button class="tab" data-tab="files">文件下载</button>
+    <button class="tab" data-tab="data">角色数据</button>
   </div>
 
   <!-- 编辑器 -->
@@ -274,6 +275,23 @@
       <span class="status" id="fileListStatus"></span>
     </div>
     <div id="fileList"></div>
+  </div>
+
+  <!-- 角色数据 -->
+  <div class="panel" id="panelData">
+    <div class="row" style="margin-bottom:14px">
+      <button class="btn" id="btnKindChar">角色</button>
+      <button class="btn" id="btnKindEnemy">敌人</button>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn" id="btnAddData">+ 新增</button>
+      <span class="status" id="dataStatus"></span>
+    </div>
+    <p class="hint" style="margin-top:0">
+      这里改的是仓库里的 <code>public/tools/characters.js</code> 和 <code>enemies.js</code>，
+      保存后等 40 秒左右网站生效。头像图片存到 <code>public/tools/avatars/</code>（敌人是 <code>enemies/</code>）。
+    </p>
+    <div id="dataList"></div>
+    <div id="dataEditor" style="display:none;margin-top:14px"></div>
   </div>
 
 </div>
@@ -856,6 +874,402 @@
     reader.readAsDataURL(file);
   }
 
+  /* ---------------- 角色 / 敌人数据管理 ---------------- */
+  var DATA_FILES = {
+    characters: { path: "public/tools/characters.js", varName: "CHARACTERS", dir: "avatars", label: "角色" },
+    enemies: { path: "public/tools/enemies.js", varName: "ENEMIES", dir: "enemies", label: "敌人" },
+  };
+
+  var dataKind = "characters";
+  var dataList = [];
+  var dataSha = "";
+  var dataText = "";
+  var editIndex = -1;
+
+  function b64ToUtf8(b64) {
+    var bin = atob(String(b64).replace(/\s/g, ""));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+
+  function utf8ToB64(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function arrayBounds(text, varName) {
+    var start = text.indexOf("window." + varName + " = ");
+    if (start < 0) throw new Error("文件里找不到 window." + varName);
+    var arrStart = text.indexOf("[", start);
+    if (arrStart < 0) throw new Error("找不到数组开始");
+    var end = text.indexOf("\n];", arrStart);
+    if (end < 0) throw new Error("找不到数组结尾");
+    return { start: start, arrStart: arrStart, end: end };
+  }
+
+  function parseArray(text, varName) {
+    var b = arrayBounds(text, varName);
+    var src = text.substring(b.arrStart, b.end + 2);
+    var fn = new Function("return " + src + ";");
+    var arr = fn();
+    if (!Array.isArray(arr)) throw new Error("解析出来的不是数组");
+    return arr;
+  }
+
+  function replaceArray(text, varName, arr) {
+    var b = arrayBounds(text, varName);
+    var json = JSON.stringify(arr, null, "\t");
+    return text.substring(0, b.start) + "window." + varName + " = " + json + ";" + text.substring(b.end + 3);
+  }
+
+  function setKind(kind) {
+    dataKind = kind;
+    $("btnKindChar").style.background = kind === "characters" ? "var(--accent)" : "";
+    $("btnKindChar").style.color = kind === "characters" ? "#fff" : "";
+    $("btnKindEnemy").style.background = kind === "enemies" ? "var(--accent)" : "";
+    $("btnKindEnemy").style.color = kind === "enemies" ? "#fff" : "";
+    loadData();
+  }
+
+  function loadData(kind) {
+    if (kind) dataKind = kind;
+    var f = DATA_FILES[dataKind];
+    if (!cfg.repo || !cfg.token) {
+      setStatus("dataStatus", "先去设置里填仓库和 Token", "err");
+      return;
+    }
+    setStatus("dataStatus", "加载中…");
+    api("/repos/" + cfg.repo + "/contents/" + f.path + "?ref=" + encodeURIComponent(cfg.branch))
+      .then(function (r) {
+        dataSha = r.sha;
+        dataText = b64ToUtf8(r.content);
+        dataList = parseArray(dataText, f.varName);
+        hideEditor();
+        renderDataList();
+        setStatus("dataStatus", "共 " + dataList.length + " 个" + f.label);
+      })
+      .catch(function (e) {
+        setStatus("dataStatus", "加载失败：" + e.message, "err");
+      });
+  }
+
+  function hideEditor() {
+    var box = $("dataEditor");
+    box.style.display = "none";
+    box.innerHTML = "";
+    editIndex = -1;
+  }
+
+  function renderDataList() {
+    var f = DATA_FILES[dataKind];
+    var box = $("dataList");
+    box.innerHTML = "";
+
+    if (!dataList.length) {
+      box.innerHTML = '<p class="hint">还没有数据，点右上角「+ 新增」</p>';
+      return;
+    }
+
+    dataList.forEach(function (item, idx) {
+      var row = document.createElement("div");
+      row.className = "post-item";
+
+      var extra = "";
+      if (dataKind === "characters") {
+        extra = (item.skills || []).length + " 个技能";
+      } else {
+        extra = "抗性 " + (item.res != null ? item.res : 0) + "%";
+      }
+
+      row.innerHTML =
+        '<img src="/tools/' + f.dir + "/" + item.id + '.png" alt="" ' +
+        'style="width:38px;height:38px;border-radius:9px;object-fit:cover;background:' +
+        (item.color || "#333") + '33;flex:none" ' +
+        'onerror="this.style.visibility=\'hidden\'">' +
+        '<div class="grow"><div class="name">' + (item.name || "") + "</div>" +
+        '<div class="meta">' + item.id + " · " + extra + "</div></div>" +
+        '<span class="tag" data-act="edit">编辑</span>' +
+        '<button class="btn" data-act="del" style="padding:4px 12px;font-size:13px;margin-left:8px">删除</button>';
+
+      row.querySelector('[data-act="edit"]').onclick = function () {
+        openEditor(idx);
+      };
+      row.querySelector('[data-act="del"]').onclick = function (ev) {
+        ev.stopPropagation();
+        deleteData(idx);
+      };
+      row.querySelector('[data-act="edit"]').style.cursor = "pointer";
+
+      box.appendChild(row);
+    });
+  }
+
+  function formRow(label, id, value, type) {
+    return (
+      '<label style="display:flex;flex-direction:column;gap:6px">' +
+      '<span style="font-size:12px;color:var(--muted)">' + label + "</span>" +
+      '<input id="' + id + '" type="' + (type || "text") + '" value="' + String(value == null ? "" : value).replace(/"/g, "&quot;") + '" ' +
+      'style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:inherit;font:inherit">' +
+      "</label>"
+    );
+  }
+
+  function openEditor(idx) {
+    editIndex = idx;
+    var isChar = dataKind === "characters";
+    var item = idx >= 0 ? dataList[idx] : { id: "", name: "", color: isChar ? "#3b82f6" : "#ef4444", skills: [] };
+
+    var html = '<div class="card">';
+    html +=
+      '<div class="row" style="margin-bottom:12px"><b>' +
+      (idx < 0 ? "新增" : "编辑") +
+      DATA_FILES[dataKind].label +
+      "</b></div>";
+
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
+    html += formRow("id（英文，头像文件名）", "edId", item.id);
+    html += formRow("名称", "edName", item.name);
+    if (isChar) {
+      html += formRow("属性", "edElement", item.element);
+    } else {
+      html += formRow("抗性 %", "edRes", item.res != null ? item.res : 10, "number");
+    }
+    html += formRow("颜色 #hex", "edColor", item.color);
+    html += "</div>";
+
+    html +=
+      '<div class="row" style="margin:12px 0 0"><label class="btn" style="margin:0;cursor:pointer">' +
+      "上传头像<input type=\"file\" id=\"edAvatar\" accept=\"image/*\" style=\"display:none\"></label>" +
+      '<span class="status" id="edAvatarStatus"></span></div>';
+
+    if (isChar) {
+      html += '<div style="margin-top:16px"><b style="font-size:13px">技能</b>';
+      html += '<div id="skillRows" style="margin-top:8px"></div>';
+      html += '<button class="btn" id="btnAddSkill" style="margin-top:8px;padding:6px 14px;font-size:13px">+ 加技能</button></div>';
+    }
+
+    html +=
+      '<div class="row" style="margin-top:16px"><button class="btn" id="btnSaveData">保存</button>' +
+      '<button class="btn" id="btnCancelData">取消</button>' +
+      '<span class="status" id="edStatus"></span></div>';
+
+    html += "</div>";
+
+    var box = $("dataEditor");
+    box.innerHTML = html;
+    box.style.display = "block";
+
+    $("btnCancelData").onclick = hideEditor;
+    $("btnSaveData").onclick = saveData;
+
+    if (isChar) {
+      (item.skills || []).forEach(function (s) {
+        addSkillRow(s);
+      });
+      $("btnAddSkill").onclick = function () {
+        addSkillRow({ name: "", ratio: 100, hits: 1 });
+      };
+    }
+
+    $("edAvatar").addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var id = $("edId").value.trim();
+      if (!id) {
+        setStatus("edAvatarStatus", "先填 id 再传头像", "err");
+        return;
+      }
+      setStatus("edAvatarStatus", "上传中…");
+      uploadAvatar(id, file, function (err) {
+        if (err) setStatus("edAvatarStatus", "失败：" + err.message, "err");
+        else setStatus("edAvatarStatus", "已上传，构建后生效", "ok");
+      });
+      e.target.value = "";
+    });
+
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function addSkillRow(s) {
+    var wrap = $("skillRows");
+    if (!wrap) return;
+    var i = wrap.children.length;
+    var row = document.createElement("div");
+    row.style.cssText = "display:grid;grid-template-columns:1fr 90px 80px 40px;gap:8px;margin-bottom:8px";
+    row.innerHTML =
+      '<input data-sk="name" placeholder="技能名" value="' + String(s.name || "").replace(/"/g, "&quot;") + '" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:inherit;font:inherit">' +
+      '<input data-sk="ratio" type="number" placeholder="倍率%" value="' + (s.ratio != null ? s.ratio : 100) + '" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:inherit;font:inherit">' +
+      '<input data-sk="hits" type="number" placeholder="段数" value="' + (s.hits != null ? s.hits : 1) + '" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:inherit;font:inherit">' +
+      '<button class="btn" style="padding:0;font-size:13px">×</button>';
+    row.querySelector("button").onclick = function () {
+      row.remove();
+    };
+    wrap.appendChild(row);
+  }
+
+  function readEditor() {
+    var isChar = dataKind === "characters";
+    var item = {
+      id: $("edId").value.trim(),
+      name: $("edName").value.trim(),
+      color: $("edColor").value.trim() || "#3b82f6",
+    };
+
+    if (isChar) {
+      item.element = $("edElement").value.trim();
+      item.skills = [];
+      Array.prototype.forEach.call($("skillRows").children, function (row) {
+        var name = row.querySelector('[data-sk="name"]').value.trim();
+        var ratio = parseFloat(row.querySelector('[data-sk="ratio"]').value) || 0;
+        var hits = parseFloat(row.querySelector('[data-sk="hits"]').value) || 1;
+        if (!name) return;
+        item.skills.push({ id: "s" + item.skills.length, name: name, ratio: ratio, hits: hits });
+      });
+    } else {
+      item.res = parseFloat($("edRes").value) || 0;
+    }
+
+    return item;
+  }
+
+  function saveData() {
+    var item = readEditor();
+    if (!item.id || !item.name) {
+      setStatus("edStatus", "id 和名称必须填", "err");
+      return;
+    }
+    var dup = dataList.some(function (x, i) {
+      return x.id === item.id && i !== editIndex;
+    });
+    if (dup) {
+      setStatus("edStatus", "id 重复了，换一个", "err");
+      return;
+    }
+
+    var next = dataList.slice();
+    if (editIndex < 0) next.push(item);
+    else next[editIndex] = item;
+
+    var f = DATA_FILES[dataKind];
+    var newText;
+    try {
+      newText = replaceArray(dataText, f.varName, next);
+    } catch (e) {
+      setStatus("edStatus", "生成失败：" + e.message, "err");
+      return;
+    }
+
+    setStatus("edStatus", "保存中…");
+    api("/repos/" + cfg.repo + "/contents/" + f.path, {
+      method: "PUT",
+      body: {
+        message: (editIndex < 0 ? "add " : "edit ") + f.label + ": " + item.name,
+        content: utf8ToB64(newText),
+        sha: dataSha,
+        branch: cfg.branch,
+      },
+    })
+      .then(function (r) {
+        dataSha = r.content.sha;
+        dataText = newText;
+        dataList = next;
+        hideEditor();
+        renderDataList();
+        setStatus("dataStatus", "已保存，等 40 秒左右网站生效", "ok");
+      })
+      .catch(function (e) {
+        setStatus("edStatus", "保存失败：" + e.message, "err");
+      });
+  }
+
+  function deleteData(idx) {
+    var item = dataList[idx];
+    if (!confirm("确定删除「" + (item.name || item.id) + "」？")) return;
+
+    var next = dataList.slice();
+    next.splice(idx, 1);
+
+    var f = DATA_FILES[dataKind];
+    var newText;
+    try {
+      newText = replaceArray(dataText, f.varName, next);
+    } catch (e) {
+      setStatus("dataStatus", "生成失败：" + e.message, "err");
+      return;
+    }
+
+    setStatus("dataStatus", "删除中…");
+    api("/repos/" + cfg.repo + "/contents/" + f.path, {
+      method: "PUT",
+      body: {
+        message: "delete " + f.label + ": " + item.name,
+        content: utf8ToB64(newText),
+        sha: dataSha,
+        branch: cfg.branch,
+      },
+    })
+      .then(function (r) {
+        dataSha = r.content.sha;
+        dataText = newText;
+        dataList = next;
+        hideEditor();
+        renderDataList();
+        setStatus("dataStatus", "已删除", "ok");
+      })
+      .catch(function (e) {
+        setStatus("dataStatus", "删除失败：" + e.message, "err");
+      });
+  }
+
+  function uploadAvatar(id, file, cb) {
+    if (!cfg.repo || !cfg.token) {
+      cb(new Error("先去设置里填仓库和 Token"));
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      cb(new Error("图片超过 2MB"));
+      return;
+    }
+
+    var path = "public/tools/" + DATA_FILES[dataKind].dir + "/" + id + ".png";
+    var reader = new FileReader();
+    reader.onload = function () {
+      var b64 = String(reader.result).split(",")[1];
+      api("/repos/" + cfg.repo + "/contents/" + path + "?ref=" + encodeURIComponent(cfg.branch))
+        .then(function (r) {
+          return r.sha;
+        })
+        .catch(function () {
+          return null;
+        })
+        .then(function (sha) {
+          var body = { message: "avatar: " + id, content: b64, branch: cfg.branch };
+          if (sha) body.sha = sha;
+          return api("/repos/" + cfg.repo + "/contents/" + path, { method: "PUT", body: body });
+        })
+        .then(function () {
+          cb(null);
+        })
+        .catch(function (e) {
+          cb(e);
+        });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  $("btnKindChar").onclick = function () {
+    setKind("characters");
+  };
+  $("btnKindEnemy").onclick = function () {
+    setKind("enemies");
+  };
+  $("btnAddData").onclick = function () {
+    openEditor(-1);
+  };
+
   /* ---------------- 交互 ---------------- */
   function switchTab(name) {
     document.querySelectorAll(".tab").forEach(function (t) {
@@ -864,9 +1278,11 @@
     $("panelNew").classList.toggle("is-active", name === "new");
     $("panelList").classList.toggle("is-active", name === "list");
     $("panelFiles").classList.toggle("is-active", name === "files");
+    $("panelData").classList.toggle("is-active", name === "data");
     $("panelSettings").classList.remove("is-active");
     if (name === "list") loadList();
     if (name === "files") loadFiles();
+    if (name === "data") setKind(dataKind);
   }
 
   document.querySelectorAll(".tab").forEach(function (t) {
