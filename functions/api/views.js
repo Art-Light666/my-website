@@ -91,6 +91,32 @@ export async function onRequest(context) {
 
 		const [pageRaw, pvRaw] = await Promise.all([kv.get(pageKey), kv.get("site:pv")]);
 
+		// 调试/查看用：?peek=1 只读，不计数
+		if (url.searchParams.get("peek") === "1") {
+			return respond({
+				path,
+				pageViews: toInt(pageRaw),
+				siteViews: toInt(pvRaw),
+				peek: true,
+			});
+		}
+
+		// 重置用：?reset=1&key=<ADMIN_PASSWORD>&path=<可选>，不给 path 就是站总访问
+		if (url.searchParams.get("reset") === "1") {
+			const secret = env.ADMIN_PASSWORD || "";
+			if (!secret || url.searchParams.get("key") !== secret) {
+				return respond({ error: "forbidden" }, 403);
+			}
+			const target = url.searchParams.get("path");
+			if (target) {
+				const p = normalizePath(target);
+				await kv.delete(`page:${p}`);
+				return respond({ ok: true, reset: "page", path: p });
+			}
+			await kv.delete("site:pv");
+			return respond({ ok: true, reset: "site:pv" });
+		}
+
 		// 每次打开页面都算一次阅读
 		const pageViews = toInt(pageRaw) + 1;
 
