@@ -4,11 +4,6 @@
   数据全部来自自建后端 /api/views（Cloudflare Pages Functions + KV）。
   不依赖任何第三方统计服务；后端不可用时计数器保持隐藏。
 
-  计数规则：
-    站点总访问   30 分钟内算一次（后端 cookie 控制）
-    文章阅读量   同一篇 30 分钟内只算一次（前端 localStorage 控制）
-                 重复打开只刷新数字，不再 +1
-
   页面标记约定：
     data-bz-container="site_pv"   容器（拿到数据后显示）
     data-bz="site_pv"             数值节点
@@ -18,8 +13,6 @@
 <script>
 	const API = "/api/views";
 	const TIMEOUT = 5000;
-	const SEEN_PREFIX = "bz_seen:";
-	const SEEN_TTL = 30 * 60 * 1000; // 30 分钟
 
 	function applyStats(values: Record<string, number | undefined>): void {
 		for (const key of ["site_pv", "page_pv"]) {
@@ -36,52 +29,12 @@
 		}
 	}
 
-	/** 这个页面在 30 分钟内是否已经算过一次阅读 */
-	function alreadyCounted(path: string): boolean {
-		try {
-			const raw = localStorage.getItem(SEEN_PREFIX + path);
-			if (!raw) return false;
-			const at = Number(raw);
-			return Number.isFinite(at) && Date.now() - at < SEEN_TTL;
-		} catch {
-			return false;
-		}
-	}
-
-	/**
-	 * 只增不减：KV 有 60 秒读缓存，重复打开可能读到旧值，
-	 * 这里记住本机见过的最大值，保证显示的数字不会往回跳。
-	 */
-	function bumpMax(path: string, key: string, value: number): number {
-		try {
-			const storeKey = `bz_max:${key}:${path}`;
-			const prev = Number(localStorage.getItem(storeKey) || 0);
-			const max = Number.isFinite(prev) ? Math.max(prev, value) : value;
-			localStorage.setItem(storeKey, String(max));
-			return max;
-		} catch {
-			return value;
-		}
-	}
-
-	function markCounted(path: string): void {
-		try {
-			localStorage.setItem(SEEN_PREFIX + path, String(Date.now()));
-		} catch {
-			/* 隐私模式忽略 */
-		}
-	}
-
-	async function loadStats(path: string, count: boolean): Promise<void> {
+	async function loadStats(): Promise<void> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), TIMEOUT);
 
-		const query = count
-			? `?path=${encodeURIComponent(path)}`
-			: `?peek=1&path=${encodeURIComponent(path)}`;
-
 		try {
-			const res = await fetch(`${API}${query}`, {
+			const res = await fetch(`${API}?path=${encodeURIComponent(location.pathname)}`, {
 				headers: { accept: "application/json" },
 				signal: controller.signal,
 			});
@@ -93,8 +46,8 @@
 				throw new Error("bad payload");
 			}
 			applyStats({
-				site_pv: bumpMax(path, "site", data.siteViews),
-				page_pv: bumpMax(path, "page", data.pageViews),
+				site_pv: data.siteViews,
+				page_pv: data.pageViews,
 			});
 		} catch {
 			// 后端不可用时保持隐藏，不做任何第三方兜底
@@ -106,17 +59,11 @@
 	let lastPath: string | null = null;
 
 	function countOnce(): void {
-		const path = location.pathname;
-		if (path === lastPath) {
+		if (location.pathname === lastPath) {
 			return;
 		}
-		lastPath = path;
-
-		const count = !alreadyCounted(path);
-		if (count) {
-			markCounted(path);
-		}
-		void loadStats(path, count);
+		lastPath = location.pathname;
+		void loadStats();
 	}
 
 	function setup(): void {

@@ -19,33 +19,6 @@ function getKV(env) {
 	return null;
 }
 
-/**
- * 把同一个页面的各种写法统一成一种 key，避免计数被拆散：
- *   /posts/x            → /posts/x/
- *   /posts/x/index.html → /posts/x/
- *   /posts/x.html       → /posts/x/
- *   /posts//x/          → /posts/x/
- */
-function normalizePath(raw) {
-	let p = String(raw || "/").split("?")[0].split("#")[0];
-	if (!p.startsWith("/")) p = `/${p}`;
-
-	// 去掉 index.html 或 .html 后缀
-	if (p.endsWith("/index.html")) {
-		p = p.slice(0, -"/index.html".length);
-	} else if (p.endsWith(".html")) {
-		p = p.slice(0, -".html".length);
-	}
-
-	// 折叠重复斜杠
-	p = p.replace(/\/{2,}/g, "/");
-
-	// 统一带结尾斜杠
-	if (!p.endsWith("/")) p = `${p}/`;
-
-	return p || "/";
-}
-
 function readCookie(cookieHeader, name) {
 	if (!cookieHeader) return null;
 	for (const part of cookieHeader.split(";")) {
@@ -77,9 +50,9 @@ export async function onRequest(context) {
 		const env = context.env;
 		const url = new URL(request.url);
 
-		let rawPath = url.searchParams.get("path") || "/";
-		if (rawPath.length > 300) rawPath = rawPath.slice(0, 300);
-		const path = normalizePath(rawPath);
+		let path = url.searchParams.get("path") || "/";
+		if (path.length > 300) path = path.slice(0, 300);
+		if (!path.startsWith("/")) path = `/${path}`;
 
 		const kv = getKV(env);
 		if (!kv) {
@@ -90,32 +63,6 @@ export async function onRequest(context) {
 		const pageKey = `page:${path}`;
 
 		const [pageRaw, pvRaw] = await Promise.all([kv.get(pageKey), kv.get("site:pv")]);
-
-		// 调试/查看用：?peek=1 只读，不计数
-		if (url.searchParams.get("peek") === "1") {
-			return respond({
-				path,
-				pageViews: toInt(pageRaw),
-				siteViews: toInt(pvRaw),
-				peek: true,
-			});
-		}
-
-		// 重置用：?reset=1&key=<ADMIN_PASSWORD>&path=<可选>，不给 path 就是站总访问
-		if (url.searchParams.get("reset") === "1") {
-			const secret = env.ADMIN_PASSWORD || "";
-			if (!secret || url.searchParams.get("key") !== secret) {
-				return respond({ error: "forbidden" }, 403);
-			}
-			const target = url.searchParams.get("path");
-			if (target) {
-				const p = normalizePath(target);
-				await kv.delete(`page:${p}`);
-				return respond({ ok: true, reset: "page", path: p });
-			}
-			await kv.delete("site:pv");
-			return respond({ ok: true, reset: "site:pv" });
-		}
 
 		// 每次打开页面都算一次阅读
 		const pageViews = toInt(pageRaw) + 1;
@@ -132,6 +79,7 @@ export async function onRequest(context) {
 			writes.push(kv.put("site:pv", String(siteViews)));
 		}
 		cookies.push("bz_sess=1; Max-Age=1800; Path=/; SameSite=Lax");
+
 
 		await Promise.all(writes);
 

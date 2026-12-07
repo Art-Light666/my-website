@@ -54,7 +54,6 @@ export const navBarConfig: NavBarConfig = {
 			name: "下载",
 			url: "downloads/",
 		},
-
 		{
 			name: "GitHub",
 			url: "https://github.com/Art-Light666", // Internal links should not include the base path, as it is automatically added
