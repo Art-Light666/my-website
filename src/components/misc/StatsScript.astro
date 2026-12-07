@@ -48,6 +48,22 @@
 		}
 	}
 
+	/**
+	 * 只增不减：KV 有 60 秒读缓存，重复打开可能读到旧值，
+	 * 这里记住本机见过的最大值，保证显示的数字不会往回跳。
+	 */
+	function bumpMax(path: string, key: string, value: number): number {
+		try {
+			const storeKey = `bz_max:${key}:${path}`;
+			const prev = Number(localStorage.getItem(storeKey) || 0);
+			const max = Number.isFinite(prev) ? Math.max(prev, value) : value;
+			localStorage.setItem(storeKey, String(max));
+			return max;
+		} catch {
+			return value;
+		}
+	}
+
 	function markCounted(path: string): void {
 		try {
 			localStorage.setItem(SEEN_PREFIX + path, String(Date.now()));
@@ -77,8 +93,8 @@
 				throw new Error("bad payload");
 			}
 			applyStats({
-				site_pv: data.siteViews,
-				page_pv: data.pageViews,
+				site_pv: bumpMax(path, "site", data.siteViews),
+				page_pv: bumpMax(path, "page", data.pageViews),
 			});
 		} catch {
 			// 后端不可用时保持隐藏，不做任何第三方兜底
