@@ -4,6 +4,11 @@
   数据全部来自自建后端 /api/views（Cloudflare Pages Functions + KV）。
   不依赖任何第三方统计服务；后端不可用时计数器保持隐藏。
 
+  计数规则：
+    站点总访问   30 分钟内算一次（后端 cookie 控制）
+    文章阅读量   同一篇 30 分钟内只算一次（前端 localStorage 控制）
+                 重复打开只刷新数字，不再 +1
+
   页面标记约定：
     data-bz-container="site_pv"   容器（拿到数据后显示）
     data-bz="site_pv"             数值节点
@@ -13,6 +18,8 @@
 <script>
 	const API = "/api/views";
 	const TIMEOUT = 5000;
+	const SEEN_PREFIX = "bz_seen:";
+	const SEEN_TTL = 30 * 60 * 1000; // 30 分钟
 
 	function applyStats(values: Record<string, number | undefined>): void {
 		for (const key of ["site_pv", "page_pv"]) {
@@ -29,12 +36,36 @@
 		}
 	}
 
-	async function loadStats(): Promise<void> {
+	/** 这个页面在 30 分钟内是否已经算过一次阅读 */
+	function alreadyCounted(path: string): boolean {
+		try {
+			const raw = localStorage.getItem(SEEN_PREFIX + path);
+			if (!raw) return false;
+			const at = Number(raw);
+			return Number.isFinite(at) && Date.now() - at < SEEN_TTL;
+		} catch {
+			return false;
+		}
+	}
+
+	function markCounted(path: string): void {
+		try {
+			localStorage.setItem(SEEN_PREFIX + path, String(Date.now()));
+		} catch {
+			/* 隐私模式忽略 */
+		}
+	}
+
+	async function loadStats(path: string, count: boolean): Promise<void> {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), TIMEOUT);
 
+		const query = count
+			? `?path=${encodeURIComponent(path)}`
+			: `?peek=1&path=${encodeURIComponent(path)}`;
+
 		try {
-			const res = await fetch(`${API}?path=${encodeURIComponent(location.pathname)}`, {
+			const res = await fetch(`${API}${query}`, {
 				headers: { accept: "application/json" },
 				signal: controller.signal,
 			});
@@ -59,11 +90,17 @@
 	let lastPath: string | null = null;
 
 	function countOnce(): void {
-		if (location.pathname === lastPath) {
+		const path = location.pathname;
+		if (path === lastPath) {
 			return;
 		}
-		lastPath = location.pathname;
-		void loadStats();
+		lastPath = path;
+
+		const count = !alreadyCounted(path);
+		if (count) {
+			markCounted(path);
+		}
+		void loadStats(path, count);
 	}
 
 	function setup(): void {
