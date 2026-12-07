@@ -1,0 +1,31 @@
+---
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+---
+
+<MainGridLayout title="页面不存在" description="404 - 页面不存在">
+	<div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
+		<div class="card-base z-10 px-6 md:px-9 py-16 relative w-full onload-animation text-center">
+			<div class="text-7xl font-bold text-[var(--primary)] tracking-tight transition">404</div>
+
+			<p class="mt-5 text-lg font-bold text-black/80 dark:text-white/80 transition">这个页面不存在</p>
+			<p class="mt-2 text-sm text-black/45 dark:text-white/45 transition">
+				可能是链接输错了，或者这篇文章已经被删除
+			</p>
+
+			<div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+				<a
+					href="/"
+					class="px-6 py-2.5 rounded-lg font-bold text-white bg-[var(--primary)] transition hover:opacity-90 active:scale-95"
+				>
+					返回首页
+				</a>
+				<a
+					href="/archive/"
+					class="px-6 py-2.5 rounded-lg font-bold text-black/70 dark:text-white/70 bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] transition hover:text-[var(--primary)] hover:border-[var(--primary)] active:scale-95"
+				>
+					看看归档
+				</a>
+			</div>
+		</div>
+	</div>
+</MainGridLayout>

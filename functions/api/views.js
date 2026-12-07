@@ -103,7 +103,8 @@ export async function onRequest(context) {
 
 		const kv = getKV(env);
 		if (!kv) {
-			return respond({ error: "kv_binding_missing", envKeys: Object.keys(env || {}) }, 503);
+			// 不暴露绑定名等环境信息，只给一个通用错误
+			return respond({ error: "kv_binding_missing" }, 503);
 		}
 
 		/* ---------- 清理垃圾 key（需要后台密码） ---------- */
