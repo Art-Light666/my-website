@@ -52,6 +52,20 @@ function isTrackable(path) {
 	return TRACKABLE.test(path);
 }
 
+/** 路径短哈希，用来记"这个浏览器已经算过这篇" */
+function hashPath(path) {
+	let h = 0;
+	for (let i = 0; i < path.length; i += 1) {
+		h = (h * 31 + path.charCodeAt(i)) | 0;
+	}
+	return (h >>> 0).toString(36);
+}
+
+/** 读 bz_v cookie：已计过数的页面哈希列表 */
+function readSeen(cookieHeader) {
+	const raw = readCookie(cookieHeader, "bz_v") || "";
+	return raw ? raw.split("-").filter(Boolean) : [];
+}
 function readCookie(cookieHeader, name) {
 	if (!cookieHeader) return null;
 	for (const part of cookieHeader.split(";")) {
@@ -142,12 +156,22 @@ export async function onRequest(context) {
 		const cookieHeader = request.headers.get("cookie");
 		const [pageRaw, pvRaw] = await Promise.all([kv.get(pageKey), kv.get("site:pv")]);
 
-		// 每次打开页面都算一次阅读
-		const pageViews = toInt(pageRaw) + 1;
+		// 同一个浏览器 30 分钟内打开同一篇，只算一次
+		// （浏览器可能因为预加载/刷新触发多次请求，这里在服务端兜底）
+		const hash = hashPath(path);
+		const seen = readSeen(cookieHeader);
+		const counted = seen.includes(hash);
+
+		let pageViews = toInt(pageRaw);
+		const writes0 = [];
+		if (!counted) {
+			pageViews += 1;
+			writes0.push(kv.put(pageKey, String(pageViews)));
+		}
 
 		let siteViews = toInt(pvRaw);
 		const cookies = [];
-		const writes = [kv.put(pageKey, String(pageViews))];
+		const writes = writes0.slice();
 
 		// 站内跳转不重复加访问人次：30 分钟内算同一次访问
 		const hasSession = readCookie(cookieHeader, "bz_sess") === "1";
@@ -158,9 +182,13 @@ export async function onRequest(context) {
 		}
 		cookies.push("bz_sess=1; Max-Age=1800; Path=/; SameSite=Lax");
 
+		// 记录本浏览器这个会话里已经计过数的页面（最多留 30 个）
+		const nextSeen = counted ? seen : seen.concat(hash).slice(-30);
+		cookies.push(`bz_v=${nextSeen.join("-")}; Max-Age=1800; Path=/; SameSite=Lax`);
+
 		await Promise.all(writes);
 
-		return respond({ path, pageViews, siteViews, newVisit: !hasSession }, 200, cookies);
+		return respond({ path, pageViews, siteViews, newVisit: !hasSession, counted: !counted }, 200, cookies);
 	} catch (error) {
 		return respond(
 			{ error: "exception", message: error && error.message ? error.message : String(error) },
